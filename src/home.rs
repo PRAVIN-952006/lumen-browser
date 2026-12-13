@@ -71,6 +71,9 @@ fn home_wallpaper_path(spec: &str) -> Option<String> {
 }
 
 fn display_host(url: &str) -> &str {
+    if url.starts_with("file://") {
+        return "Local file";
+    }
     url.strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))
         .or_else(|| url.strip_prefix("file://"))
@@ -86,6 +89,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
         accent,
         provider,
         bookmarks,
+        favicons,
         history,
         is_private,
         wallpaper,
@@ -114,6 +118,15 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
             app.preferences.accent.clone(),
             app.search_provider.clone(),
             app.bookmarks.clone(),
+            app.tabs
+                .iter()
+                .filter(|tab| !tab.loading)
+                .filter_map(|tab| {
+                    let icon = tab.favicon_data_url.as_ref()?;
+                    icon.starts_with("data:image/png;base64,")
+                        .then(|| (tab.state.url.clone(), icon.clone()))
+                })
+                .collect::<std::collections::HashMap<_, _>>(),
             app.history.clone(),
             app.private_mode,
             app.preferences.home_wallpaper.clone(),
@@ -168,27 +181,41 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
                     .next()
                     .map(|c| c.to_ascii_uppercase().to_string())
                     .unwrap_or_else(|| "L".into());
+
+                let icon = match favicons.get(&url) {
+                    Some(data_url) => format!(
+                        r#"<img src="{}" alt="" width="20" height="20" />"#,
+                        escape_html(data_url)
+                    ),
+                    None => escape_html(&initial),
+                };
+
                 format!(
-                    r#"<a class="fav-tile" href="{href}"><span class="fav-icon">{initial}</span><span class="fav-text"><strong>{title}</strong><small>{host}</small></span></a>"#,
+                    r#"<a class="fav-tile" href="{href}"><span class="fav-icon" aria-hidden="true">{icon}</span><span class="fav-text"><strong>{title}</strong><small>{host}</small></span></a>"#,
                     href = escape_html(&url),
-                    initial = escape_html(&initial),
+                    icon = icon,
                     title = escape_html(&title),
                     host = escape_html(host),
                 )
             })
             .collect::<Vec<_>>()
             .join("\n          ");
+        let heading = if has_saved {
+            "Favourites"
+        } else {
+            "Suggested sites"
+        };
         let hint = if has_saved {
             ""
         } else {
-            r#"<span class="section-hint">Ctrl+D to save</span>"#
+            r#"<span class="section-hint">No saved favourites yet. Ctrl+D to save a site.</span>"#
         };
         if favorites_mode == "always" {
             (
                 format!(
-                    r#"<section class="home-section" aria-label="Favourites">
+                    r#"<section class="home-section" aria-label="{heading}">
         <div class="section-head">
-          <h2>Favourites</h2>
+          <h2>{heading}</h2>
           {hint}
         </div>
         <div class="fav-grid">
@@ -203,10 +230,14 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
                 String::new(),
                 format!(
                     r#"<div class="corner-dock corner-left" aria-label="Favourites">
+    <button type="button" class="dock-pill">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <span>Favourites</span>
+    </button>
     <div class="dock-sheet">
       <div class="dock-panel">
         <div class="section-head">
-          <h2>Favourites</h2>
+          <h2>{heading}</h2>
           {hint}
         </div>
         <div class="dock-fav-grid">
@@ -214,10 +245,6 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
         </div>
       </div>
     </div>
-    <button type="button" class="dock-pill">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-      <span>Favourites</span>
-    </button>
   </div>"#
                 ),
             )
@@ -257,7 +284,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
                 .map(|(title, url)| {
                     let host = display_host(&url);
                     format!(
-                        r#"<a class="history-row" href="{href}"><span class="history-dot"></span><span class="history-title">{title}</span><span class="history-host">{host}</span><span class="history-chevron" aria-hidden="true">›</span></a>"#,
+                        r#"<a class="history-row" href="{href}"><span class="history-dot" aria-hidden="true"></span><span class="history-title">{title}</span><span class="history-host">{host}</span><span class="history-chevron" aria-hidden="true">›</span></a>"#,
                         href = escape_html(&url),
                         title = escape_html(&title),
                         host = escape_html(host),
@@ -271,7 +298,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
                 format!(
                     r#"<section class="home-section" aria-label="History">
         <div class="section-head">
-          <h2>History</h2>
+          <h2>Recent pages</h2>
         </div>
         <div class="glass-list">
           {body}
@@ -285,20 +312,20 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
                 String::new(),
                 format!(
                     r#"<div class="corner-dock corner-right" aria-label="History">
+    <button type="button" class="dock-pill">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>History</span>
+    </button>
     <div class="dock-sheet">
       <div class="dock-panel dock-panel-history">
         <div class="section-head">
-          <h2>History</h2>
+          <h2>Recent pages</h2>
         </div>
         <div class="glass-list">
           {body}
         </div>
       </div>
     </div>
-    <button type="button" class="dock-pill">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-      <span>History</span>
-    </button>
   </div>"#
                 ),
             )
@@ -365,7 +392,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     --scrim: none;
   }}
   @media (prefers-color-scheme: light) {{
-    .theme-system:not(.has-wallpaper) {{
+    .theme-system {{
       color-scheme: light;
       --bg: #f3f1eb;
       --glass: #fffefa;
@@ -380,13 +407,13 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     }}
   }}
   .has-wallpaper {{
-    --glass: rgba(20, 20, 17, 0.9);
-    --glass-hover: rgba(35, 33, 28, 0.96);
-    --hairline: rgba(242, 239, 232, 0.18);
-    --specular: none;
-    --text: #f1efe9;
-    --muted: #c4c0b7;
-    --scrim: linear-gradient(180deg, rgba(8, 10, 14, 0.34) 0%, rgba(8, 10, 14, 0.48) 55%, rgba(8, 10, 14, 0.68) 100%);
+    --scrim: rgba(0, 0, 0, 0.18);
+  }}
+  .has-wallpaper main {{
+    background: var(--bg);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: clamp(12px, 3vw, 28px);
   }}
   * {{ box-sizing: border-box; }}
   html, body {{
@@ -402,8 +429,8 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     position: relative;
     display: flex;
     justify-content: center;
-    align-items: center;
-    padding: 56px 24px 72px;
+    align-items: flex-start;
+    padding: clamp(32px, 8vh, 80px) 24px 88px;
   }}
   .wallpaper {{
     position: fixed;
@@ -423,10 +450,10 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   main {{
     position: relative;
     z-index: 2;
-    width: min(680px, 100%);
+    width: min(720px, 100%);
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 28px;
   }}
   .hero {{
     display: flex;
@@ -442,7 +469,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   }}
   h1 {{
     margin: 0;
-    font-size: clamp(28px, 4vw, 38px);
+    font-size: clamp(26px, 4vw, 34px);
     font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.1;
@@ -484,7 +511,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   .search-input {{
     flex: 1;
     min-width: 0;
-    height: 40px;
+    min-height: 44px;
     border: 0;
     outline: 0;
     background: transparent;
@@ -495,7 +522,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   }}
   .search-input::placeholder {{ color: var(--muted); }}
   .search-submit {{
-    height: 40px;
+    min-height: 44px;
     padding: 0 16px;
     border: 0;
     border-radius: 8px;
@@ -518,30 +545,33 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     align-items: baseline;
     justify-content: space-between;
     padding: 0 4px;
+    flex-wrap: wrap;
+    gap: 8px;
   }}
   .section-head h2 {{
     margin: 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 0.9375rem;
     font-weight: 600;
     letter-spacing: 0;
   }}
   .section-hint {{
     color: var(--muted);
     font-size: 11px;
-    opacity: 0.82;
+    opacity: 1;
   }}
   .fav-grid {{
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
     gap: 12px;
   }}
   .fav-tile {{
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
-    padding: 12px;
+    min-height: 60px;
+    padding: 10px;
     background: var(--glass);
     border: 1px solid var(--hairline);
     border-radius: 10px;
@@ -561,9 +591,14 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     height: 32px;
     border-radius: 8px;
     background: var(--soft);
-    color: var(--accent);
+    color: var(--text);
     font-size: 13px;
     font-weight: 600;
+  }}
+  .fav-icon img {{
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
   }}
   .fav-text {{
     min-width: 0;
@@ -686,6 +721,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     bottom: 100%;
     padding-bottom: 12px;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transform: translateY(4px);
     transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -701,6 +737,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   .corner-dock:hover .dock-sheet,
   .corner-dock:focus-within .dock-sheet {{
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
     transform: translateY(0);
   }}
@@ -728,6 +765,20 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     --hairline: rgba(242, 239, 232, 0.3);
     --muted: #d0cdc5;
   }}
+  :focus-visible {{
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+  }}
+  .search-form:focus-within {{
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }}
+  .search-input:focus-visible {{
+    outline: none;
+  }}
+  .history-row:focus-visible {{
+    outline-offset: -3px;
+  }}
   .strong-focus :focus-visible {{ outline: 2px solid var(--accent); outline-offset: 3px; }}
   .strong-focus.high-contrast :focus-visible {{ outline: 3px solid currentColor; }}
   .theme-light.high-contrast {{
@@ -747,13 +798,23 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }}
+  @media (prefers-reduced-motion: reduce) {{
+    *, *::before, *::after {{
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }}
+  }}
   @media (max-width: 600px) {{
     body {{ padding: 40px 16px 64px; }}
     main {{ gap: 20px; }}
-    .search-form {{ flex-wrap: wrap; }}
-    .engine-pill {{ height: 32px; }}
-    .search-input {{ flex-basis: calc(100% - 64px); }}
-    .search-submit {{ flex: 1; }}
+    .engine-pill {{ padding: 0 4px; border: 0; }}
+    .engine-pill > span {{ display: none; }}
+    .search-input {{ flex: 1 1 0; min-width: 0; }}
+    .search-submit {{ flex: 0 0 auto; padding: 0 12px; }}
+    .dock-fav-grid {{ grid-template-columns: 1fr; }}
+    .history-row {{ gap: 8px; padding: 12px; }}
+    .history-host {{ max-width: 34%; }}
     .corner-left {{ left: 16px; }}
     .corner-right {{ right: 16px; }}
   }}
@@ -767,7 +828,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
       <span class="eyebrow">{badge_text}</span>
       <h1>Where to next?</h1>
     </div>
-    <form class="search-form" id="home-search">
+    <form class="search-form" id="home-search" role="search">
       <span class="engine-pill">{engine_svg}<span>{engine_name}</span></span>
       <input class="search-input" id="home-query" type="text" autofocus placeholder="Search or enter address" aria-label="Search or enter address" />
       <button class="search-submit" type="submit">Go</button>
@@ -816,10 +877,33 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::escape_html;
+    use super::{display_host, escape_html, home_wallpaper_path};
 
     #[test]
     fn html_text_and_attribute_values_keep_existing_escaping() {
         assert_eq!(escape_html("<&\"'>"), "&lt;&amp;&quot;&#39;&gt;");
+    }
+
+    #[test]
+    fn local_files_have_readable_labels() {
+        assert_eq!(
+            display_host("file:///workspace/fixtures/page-a.html"),
+            "Local file"
+        );
+    }
+
+    #[test]
+    fn website_hosts_remain_readable() {
+        assert_eq!(display_host("https://github.com/example"), "github.com");
+        assert_eq!(display_host("http://localhost:8080/test"), "localhost:8080");
+    }
+
+    #[test]
+    fn preset_wallpaper_paths_are_preserved() {
+        assert_eq!(
+            home_wallpaper_path("preset:nordic-mist.jpg"),
+            Some("wallpapers/nordic-mist.jpg".into())
+        );
+        assert_eq!(home_wallpaper_path(""), None);
     }
 }
