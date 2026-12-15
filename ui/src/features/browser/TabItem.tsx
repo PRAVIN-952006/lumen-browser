@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { AudioLines, Compass, Ellipsis, Globe, Settings, X } from 'lucide-react';
+import { AudioLines, Compass, Ellipsis, Globe, Loader2, Settings, X } from 'lucide-react';
 import type { BrowserBridge, BrowserTab } from '../../types';
 import { activeTabJustBecameInactive } from '../../tabMenuState';
 import { Button, Icon, IconButton, MenuItem, Popover, TextField } from '../../ui';
@@ -10,6 +10,7 @@ function faviconSeed(host: string): number {
 }
 
 function TabFavicon({ tab }: { tab: BrowserTab }) {
+  if (tab.loading) return <Icon as={Loader2} size="xs" className="tab-loading-icon" />;
   if (tab.url.startsWith('lumen://settings')) return <Icon as={Settings} size="xs" />;
   if (tab.url.startsWith('lumen://home')) return <Icon as={Compass} size="xs" />;
   if (tab.faviconDataUrl) return <img src={tab.faviconDataUrl} alt="" />;
@@ -69,13 +70,21 @@ export function TabItem({ tab, bridge, onActivate, onClose }: { tab: BrowserTab;
     setGroupEntryOpen(false);
   };
   return (
-    <div className={`tab-item ${tab.active ? 'active' : ''} ${tab.status ?? ''}`} ref={itemRef}>
-      <button className="tab-main" onClick={onActivate} title={tab.title} aria-label={tab.title}>
+    <div className={`tab-item ${tab.active ? 'active' : ''} ${tab.loading ? 'loading' : ''} ${tab.status ?? ''}`} ref={itemRef}>
+      <button
+        type="button"
+        className="tab-main"
+        onClick={onActivate}
+        title={tab.title}
+        aria-label={tab.title}
+        aria-current={tab.active ? 'page' : undefined}
+        aria-busy={tab.loading || undefined}
+      >
         <span className="favicon"><TabFavicon tab={tab} /></span>
         <span className="tab-title">{tab.title}</span>
         {tab.pinned ? <span className="pin-marker" aria-label="Pinned">•</span> : null}
         {tab.status === 'audio' ? <Icon as={AudioLines} size="xs" /> : null}
-        {tab.status === 'unread' ? <i className="unread-dot" /> : null}
+        {tab.status === 'unread' ? <i className="unread-dot" aria-label="Unread" /> : null}
       </button>
       <IconButton
         ref={menuTriggerRef}

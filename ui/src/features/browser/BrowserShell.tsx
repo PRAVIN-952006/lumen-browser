@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Command, Download, Ellipsis, Globe, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Command, Download, Ellipsis, Globe, Loader2, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission } from '../../addressSubmission';
 import { TabItem } from './TabItem';
@@ -84,12 +84,13 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
     inputRef.current?.blur();
   };
   const filteredTabs = state.tabs.filter((tab) => `${tab.title} ${tab.host}`.toLowerCase().includes(query.toLowerCase()));
+  const activeDownloadCount = state.downloads.filter((item) => item.status === 'downloading').length || state.downloads.length;
   return (
     <div
       className={shellClasses(state, `browser-shell layout-${state.layout} sidebar-${state.sidebarSide}`)}
       style={shellStyle(state)}
     >
-      <aside className={`sidebar ${state.sidebarCollapsed ? 'collapsed' : ''}`}>
+      <aside className={`sidebar ${state.sidebarCollapsed ? 'collapsed' : ''}`} aria-label="Tab sidebar">
         <div className="brand">
           <Icon as={Route} />
           <span>Lumen</span>
@@ -125,42 +126,45 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           ))}
         </div>
         <div className="sidebar-footer">
-          <Button variant="ghost" className="workspace">
+          <Button variant="ghost" className="workspace" aria-label={`Workspace ${state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name ?? ''}`}>
             <span className="workspace-dot" />
-            {state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}
+            <span>{state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}</span>
             <Icon as={Ellipsis} size="sm" />
           </Button>
-          <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openDownloads' })}>
+          <Button variant="ghost" className="footer-action" aria-label="Downloads" onClick={() => bridge.dispatch({ type: 'openDownloads' })}>
             <Icon as={Download} size="sm" />
             <span>Downloads</span>
-            {state.downloads.length > 0 ? <b>1</b> : null}
+            {state.downloads.length > 0 ? <b>{activeDownloadCount}</b> : null}
           </Button>
-          <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openSettings' })}>
+          <Button variant="ghost" className="footer-action" aria-label="Settings" onClick={() => bridge.dispatch({ type: 'openSettings' })}>
             <Icon as={Settings} size="sm" />
             <span>Settings</span>
           </Button>
         </div>
       </aside>
       <main className="main-pane">
-        <header className="toolbar">
+        <header className={`toolbar${state.isLoading ? ' is-loading' : ''}`} data-loading={state.isLoading ? 'true' : undefined} aria-label="Browser toolbar">
           <div className="window-controls" aria-label="Window controls">
-            <button className="traffic close" aria-label="Close window" />
-            <button className="traffic minimize" aria-label="Minimize window" />
-            <button className="traffic maximize" aria-label="Maximize window" />
+            <button type="button" className="traffic close" aria-label="Close window" />
+            <button type="button" className="traffic minimize" aria-label="Minimize window" />
+            <button type="button" className="traffic maximize" aria-label="Maximize window" />
           </div>
-          <IconButton label="Back" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
-            <Icon as={ChevronLeft} />
-          </IconButton>
-          <IconButton label="Forward" disabled={!state.canForward} onClick={() => bridge.dispatch({ type: 'forward', id: active.id })}>
-            <Icon as={ChevronRight} />
-          </IconButton>
-          <IconButton
-            label={state.isLoading ? 'Stop' : 'Reload'}
-            onClick={() => bridge.dispatch({ type: state.isLoading ? 'stop' : 'reload', id: active.id } as never)}
-          >
-            {state.isLoading ? <Icon as={X} /> : <Icon as={RotateCw} />}
-          </IconButton>
-          <form className="toolbar-address" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+          <div className="toolbar-nav" role="group" aria-label="Navigation">
+            <IconButton label="Back" variant="toolbar" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
+              <Icon as={ChevronLeft} />
+            </IconButton>
+            <IconButton label="Forward" variant="toolbar" disabled={!state.canForward} onClick={() => bridge.dispatch({ type: 'forward', id: active.id })}>
+              <Icon as={ChevronRight} />
+            </IconButton>
+            <IconButton
+              label={state.isLoading ? 'Stop' : 'Reload'}
+              variant="toolbar"
+              onClick={() => bridge.dispatch({ type: state.isLoading ? 'stop' : 'reload', id: active.id } as never)}
+            >
+              {state.isLoading ? <Icon as={X} /> : <Icon as={RotateCw} />}
+            </IconButton>
+          </div>
+          <form className="toolbar-address" aria-busy={state.isLoading || undefined} onSubmit={(event) => { event.preventDefault(); submit(); }}>
             <TextField
               inputRef={inputRef}
               value={focused ? omnibox : active.host || active.url}
@@ -169,17 +173,19 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
               onBlur={() => setFocused(false)}
               aria-label="Address and search"
               placeholder="Search or enter address"
-              leading={<Icon as={Lock} size="sm" />}
+              leading={state.isLoading ? <Icon as={Loader2} size="sm" className="toolbar-loading-icon" /> : <Icon as={Lock} size="sm" />}
               trailing={<><kbd>Ctrl L</kbd><Icon as={ShieldCheck} size="sm" /></>}
-              containerClassName="omnibox"
+              containerClassName={`omnibox${state.isLoading ? ' is-loading' : ''}`}
             />
           </form>
-          <IconButton label="Open command palette" onClick={() => setPalette(true)}>
-            <Icon as={Command} />
-          </IconButton>
-          <IconButton label="Main menu">
-            <Icon as={Ellipsis} />
-          </IconButton>
+          <div className="toolbar-actions" role="group" aria-label="Browser actions">
+            <IconButton label="Open command palette" variant="toolbar" onClick={() => setPalette(true)}>
+              <Icon as={Command} />
+            </IconButton>
+            <IconButton label="Main menu" variant="toolbar">
+              <Icon as={Ellipsis} />
+            </IconButton>
+          </div>
         </header>
         {focused ? (
           <Popover label="Address suggestions" role="dialog" className="omnibox-popover">

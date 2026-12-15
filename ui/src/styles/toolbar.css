@@ -1,5 +1,14 @@
 /* --------------------------------------------------------------- toolbar */
 
+@keyframes lumen-omnibox-loading {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
 .main-pane {
   position: relative;
   display: flex;
@@ -11,16 +20,34 @@
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 5px;
-  min-height: 56px;
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+  min-height: var(--toolbar-height);
+  padding: var(--space-1) var(--space-3);
+  color: var(--text-primary);
+  background: var(--bg-chrome);
   border-bottom: 1px solid var(--border-hairline);
+}
+
+.toolbar-nav,
+.toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.toolbar .ui-icon-button:disabled,
+.native-toolbar .ui-icon-button:disabled {
+  color: var(--text-disabled);
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 .window-controls {
   display: flex;
+  align-items: center;
   gap: 6px;
-  margin-right: var(--space-3);
+  margin-right: var(--space-2);
 }
 
 .traffic {
@@ -28,6 +55,16 @@
   height: 11px;
   padding: 0;
   border-radius: 50%;
+  transition: filter var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+}
+
+.traffic:hover {
+  filter: brightness(1.08);
+}
+
+.traffic:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
 }
 
 .traffic.close {
@@ -52,22 +89,77 @@
   flex: 1;
 }
 
-.omnibox {
+.ui-field.omnibox {
+  position: relative;
   min-width: 0;
+  height: var(--omnibox-height);
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  background: var(--bg-control);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.ui-field.omnibox:hover {
+  background: var(--bg-control-hover);
+  border-color: var(--border-strong);
+}
+
+.ui-field.omnibox:focus-within {
+  background: var(--bg-elevated);
+  border-color: var(--focus-color);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.ui-field.omnibox.is-loading::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 32%;
+  height: 2px;
+  content: '';
+  background: var(--accent);
+  border-radius: 1px;
+  animation: lumen-omnibox-loading 1.25s var(--ease-standard) infinite;
+}
+
+.toolbar-loading-icon {
+  color: var(--accent);
+  animation: lumen-spin 0.85s linear infinite;
 }
 
 .omnibox kbd {
+  padding: 2px 5px;
   color: var(--text-tertiary);
-  font: var(--text-2xs) var(--font-mono);
+  background: var(--bg-shell);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  font: var(--weight-medium) var(--text-2xs) var(--font-mono);
+  line-height: 1.2;
+}
+
+.reduce-motion .toolbar-loading-icon,
+.reduce-motion .ui-field.omnibox.is-loading::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-loading-icon,
+  .ui-field.omnibox.is-loading::after {
+    animation: none;
+  }
 }
 
 .viewport-frame {
   flex: 1;
-  margin: 0 6px 6px;
+  margin: 0;
   overflow: hidden;
   background: var(--bg-content);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
 }
 
 .page-ghost {
@@ -93,7 +185,7 @@
   margin: 15vh 0 var(--space-2);
   font-size: var(--text-title);
   font-weight: var(--weight-medium);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 
 .page-ghost p {
@@ -116,8 +208,8 @@
 .omnibox-popover {
   position: absolute;
   z-index: 4;
-  top: 50px;
-  right: 75px;
+  top: calc(var(--toolbar-height) + 2px);
+  right: 76px;
   left: 120px;
 }
 
@@ -131,8 +223,8 @@
   bottom: var(--space-4);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 9px 10px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg);
@@ -181,8 +273,8 @@
 }
 
 .layout-compact .toolbar {
-  min-height: 40px;
-  padding: 6px var(--space-3);
+  min-height: 44px;
+  padding: 4px var(--space-3);
 }
 
 .layout-compact .viewport-frame {
@@ -190,30 +282,83 @@
 }
 
 .layout-compact .window-controls {
-  margin-right: 5px;
+  margin-right: var(--space-1);
 }
 
 .sidebar-right {
   flex-direction: row-reverse;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 720px) {
   .sidebar {
-    flex-basis: 52px;
-    width: 52px;
+    align-items: center;
+    flex: 0 0 56px;
+    width: 56px;
+    padding: var(--space-3) var(--space-1) var(--space-2);
   }
 
-  .sidebar span,
+  .sidebar .brand > span,
+  .sidebar .brand > svg,
   .sidebar .section-label,
+  .sidebar .workspace > span:not(.workspace-dot),
   .sidebar .workspace svg,
   .sidebar .footer-action span,
-  .sidebar .footer-action b {
+  .sidebar .footer-action b,
+  .sidebar .essential > :not(.ui-list-row__icon),
+  .sidebar .tab-title,
+  .sidebar .tab-menu-trigger,
+  .sidebar .tab-close,
+  .sidebar .tab-main > svg {
+    display: none;
+  }
+
+  .sidebar .brand {
+    justify-content: center;
+    width: 100%;
+    padding: 0 0 var(--space-2);
+  }
+
+  .sidebar .rail-toggle {
+    margin-left: 0;
+  }
+
+  .sidebar .section-row {
+    justify-content: center;
+    padding: 0 0 var(--space-1);
+  }
+
+  .sidebar .essentials,
+  .sidebar .tab-list,
+  .sidebar .sidebar-footer {
+    align-items: center;
+    width: 100%;
+  }
+
+  .sidebar .ui-list-row.essential,
+  .sidebar .ui-button.workspace,
+  .sidebar .ui-button.footer-action,
+  .sidebar .tab-item,
+  .sidebar .tab-main {
+    justify-content: center;
+    width: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .sidebar .tab-item {
+    flex: 0 0 36px;
+    height: 36px;
+  }
+
+  .sidebar .tab-item.active::before {
     display: none;
   }
 
   .toolbar {
-    gap: 2px;
-    padding: var(--space-2);
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
   }
 
   .window-controls {
@@ -224,11 +369,26 @@
     display: none;
   }
 
+  .omnibox-popover {
+    right: var(--space-2);
+    left: var(--space-2);
+  }
+
   .page-ghost {
     padding: 14px;
   }
 
   .page-ghost h1 {
     margin-top: 8vh;
+  }
+}
+
+@media (max-width: 520px) {
+  .window-controls {
+    display: none;
+  }
+
+  .toolbar-address {
+    min-width: 60px;
   }
 }

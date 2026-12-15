@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Ellipsis, Lock, Minus, RotateCw, Square, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ellipsis, Loader2, Lock, Minus, RotateCw, Square, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission, looksLikeSearchQuery } from '../../addressSubmission';
 import { SearchEngineIcon, matchSearchEngine } from './SearchEngineIcon';
@@ -62,12 +62,13 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
   }, [active.url]);
   const classes = shellClasses(
     state,
-    `native-toolbar${state.minimalChrome ? ' address-auto-hide' : ''}${state.transparency ? ' translucent' : ''}${revealed || state.toolbarRevealed ? ' revealed' : ''}`,
+    `native-toolbar${state.isLoading ? ' is-loading' : ''}${state.minimalChrome ? ' address-auto-hide' : ''}${state.transparency ? ' translucent' : ''}${revealed || state.toolbarRevealed ? ' revealed' : ''}`,
   );
   return (
     <div
       className={classes}
       style={shellStyle(state)}
+      data-loading={state.isLoading ? 'true' : undefined}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const target = event.target as HTMLElement | null;
@@ -111,6 +112,7 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
       </div>
       <form
         className="toolbar-address"
+        aria-busy={state.isLoading || undefined}
         onSubmit={(event) => {
           event.preventDefault();
           submit();
@@ -122,7 +124,6 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
           onChange={(event) => setValue(event.target.value)}
           onFocus={() => {
             editingAddress.current = true;
-      setEditing(true);
             setEditing(true);
             bridge.dispatch({ type: 'setChromeFocus', focused: true });
           }}
@@ -141,8 +142,14 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
           }}
           aria-label="Address and search"
           placeholder={`Search with ${activeEngine?.name ?? 'search engine'} or enter address`}
-          leading={editing && looksLikeSearchQuery(value) ? <SearchEngineIcon provider={state.searchProvider} /> : <Icon as={Lock} size="sm" />}
-          containerClassName="omnibox"
+          leading={
+            state.isLoading
+              ? <Icon as={Loader2} size="sm" className="omnibox-loading-icon" />
+              : editing && looksLikeSearchQuery(value)
+                ? <SearchEngineIcon provider={state.searchProvider} />
+                : <Icon as={Lock} size="sm" />
+          }
+          containerClassName={`omnibox${state.isLoading ? ' is-loading' : ''}`}
         />
       </form>
       <IconButton label="Main menu" variant="toolbar" onClick={() => bridge.dispatch({ type: 'openMenu' })}>
