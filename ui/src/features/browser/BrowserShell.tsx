@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Command, Download, Ellipsis, Globe, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission } from '../../addressSubmission';
+import { CANONICAL_INTERNAL_ROUTES, isLumenRoute, parseLumenRoute } from '../../internalRoutes';
 import { TabItem } from './TabItem';
 import { CommandPalette, DownloadsPill } from './BrowserOverlays';
 import { shellClasses, shellStyle } from './shellStyle';
@@ -71,10 +72,11 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
   const chrome = new URLSearchParams(window.location.search).get('chrome');
   if (chrome === 'sidebar') return <SidebarChrome state={state} bridge={bridge} />;
   if (chrome === 'toolbar') return <ToolbarChrome state={state} bridge={bridge} />;
-  if (chrome === 'settings' || (!chrome && state.settingsOpen)) return state.panelPage === 'settings' || !state.panelPage
+  if (chrome === 'settings') return state.panelPage === 'settings' || !state.panelPage
     ? <SettingsChrome state={state} bridge={bridge} />
     : <PagePanel state={state} bridge={bridge} />;
   const active = state.tabs.find((tab) => tab.active) ?? state.tabs[0];
+  const activeRoute = parseLumenRoute(active.url);
   const visibleTabs = state.tabs.filter((tab) => tab.workspaceId === state.activeWorkspaceId);
   const submit = () => {
     const command = addressSubmission(omnibox);
@@ -84,6 +86,51 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
     inputRef.current?.blur();
   };
   const filteredTabs = state.tabs.filter((tab) => `${tab.title} ${tab.host}`.toLowerCase().includes(query.toLowerCase()));
+  const addressDisplay = focused
+    ? omnibox
+    : (isLumenRoute(active.url) ? active.url : (active.host || active.url));
+  const renderViewport = () => {
+    if (activeRoute?.shellRendered) {
+      return activeRoute.page === 'settings'
+        ? <SettingsChrome state={state} bridge={bridge} />
+        : <PagePanel state={state} bridge={bridge} />;
+    }
+    if (activeRoute?.page === 'home') {
+      return (
+        <div className="page-ghost">
+          <div className="page-topline">
+            <span><Icon as={Route} size="sm" />lumen://home</span>
+            <span>Lumen start page</span>
+          </div>
+          <h1>Lumen</h1>
+          <p>Jump directly to any internal browser page from the address bar or quick links below.</p>
+          <div className="not-found-actions">
+            {CANONICAL_INTERNAL_ROUTES.filter((route) => route.page !== 'home').map((route) => (
+              <Button
+                key={route.url}
+                variant="secondary"
+                onClick={() => bridge.dispatch({ type: 'navigate', url: route.url })}
+              >
+                {route.title}
+              </Button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="page-ghost">
+        <div className="page-topline">
+          <span><Icon as={Lock} size="sm" />{active.host}</span>
+          <span>{state.engine.sandbox ? 'Sandboxed renderer' : 'Engine protection unavailable'}</span>
+        </div>
+        <h1>{active.title}</h1>
+        <p>WebKitGTK page viewport · {state.engine.memoryMiB ? `${state.engine.memoryMiB} MiB shell estimate` : 'memory unavailable'}</p>
+        <div className="page-line" />
+        <div className="page-line short" />
+      </div>
+    );
+  };
   return (
     <div
       className={shellClasses(state, `browser-shell layout-${state.layout} sidebar-${state.sidebarSide}`)}
@@ -133,7 +180,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openDownloads' })}>
             <Icon as={Download} size="sm" />
             <span>Downloads</span>
-            {state.downloads.length > 0 ? <b>1</b> : null}
+            {state.downloads.length > 0 ? <b>{state.downloads.length}</b> : null}
           </Button>
           <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openSettings' })}>
             <Icon as={Settings} size="sm" />
@@ -163,7 +210,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           <form className="toolbar-address" onSubmit={(event) => { event.preventDefault(); submit(); }}>
             <TextField
               inputRef={inputRef}
-              value={focused ? omnibox : active.host || active.url}
+              value={addressDisplay}
               onChange={(event) => setOmnibox(event.target.value)}
               onFocus={() => { setFocused(true); setOmnibox(active.url); }}
               onBlur={() => setFocused(false)}
@@ -177,7 +224,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           <IconButton label="Open command palette" onClick={() => setPalette(true)}>
             <Icon as={Command} />
           </IconButton>
-          <IconButton label="Main menu">
+          <IconButton label="Main menu" onClick={() => bridge.dispatch({ type: 'openAbout' })}>
             <Icon as={Ellipsis} />
           </IconButton>
         </header>
@@ -201,16 +248,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           </Popover>
         ) : null}
         <div className="viewport-frame">
-          <div className="page-ghost">
-            <div className="page-topline">
-              <span><Icon as={Lock} size="sm" />{active.host}</span>
-              <span>{state.engine.sandbox ? 'Sandboxed renderer' : 'Engine protection unavailable'}</span>
-            </div>
-            <h1>{active.title}</h1>
-            <p>WebKitGTK page viewport · {state.engine.memoryMiB ? `${state.engine.memoryMiB} MiB shell estimate` : 'memory unavailable'}</p>
-            <div className="page-line" />
-            <div className="page-line short" />
-          </div>
+          {renderViewport()}
         </div>
         {state.downloads.length > 0 ? <DownloadsPill state={state} /> : null}
       </main>
