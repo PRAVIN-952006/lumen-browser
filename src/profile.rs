@@ -59,11 +59,23 @@ pub fn encode_data(data: &PersistentData) -> Result<String, serde_json::Error> {
     serde_json::to_string_pretty(data)
 }
 
+fn sanitize_zoom(value: f64) -> f64 {
+    if value.is_finite() && value > 0.0 {
+        value.clamp(0.5, 3.0)
+    } else {
+        1.0
+    }
+}
+
 pub fn decode_data(input: &str) -> Result<PersistentData, serde_json::Error> {
     let mut data: PersistentData = serde_json::from_str(input)?;
     data.session.normalize_ids();
     if data.search_provider.trim().is_empty() {
         data.search_provider = default_search_provider();
+    }
+    data.preferences.default_zoom = sanitize_zoom(data.preferences.default_zoom);
+    for zoom in data.preferences.site_zoom.values_mut() {
+        *zoom = sanitize_zoom(*zoom);
     }
     Ok(data)
 }
@@ -160,5 +172,18 @@ mod preference_tests {
         assert_eq!(restored.preferences.home_history_mode, "off");
         assert!(!restored.preferences.home_show_favorites);
         assert!(!restored.preferences.home_show_history);
+    }
+
+    #[test]
+    fn loaded_zoom_values_are_validated_and_clamped() {
+        let raw = r#"{"session":{"active":0,"tabs":[],"next_id":1},"bookmarks":[],"history":[],"search_provider":"https://duckduckgo.com/?q={query}","preferences":{"default_zoom":99.0,"site_zoom":{"low.example":0.05,"zero.example":0.0,"neg.example":-2.0,"ok.example":1.5}}}"#;
+        let data = decode_data(raw).expect("profile should decode");
+        assert_eq!(data.preferences.default_zoom, 3.0);
+        assert_eq!(data.preferences.site_zoom.get("low.example"), Some(&0.5));
+        assert_eq!(data.preferences.site_zoom.get("zero.example"), Some(&1.0));
+        assert_eq!(data.preferences.site_zoom.get("neg.example"), Some(&1.0));
+        assert_eq!(data.preferences.site_zoom.get("ok.example"), Some(&1.5));
+        assert_eq!(sanitize_zoom(f64::NAN), 1.0);
+        assert_eq!(sanitize_zoom(f64::INFINITY), 1.0);
     }
 }
