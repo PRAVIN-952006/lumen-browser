@@ -1,16 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { AlertCircle, AudioLines, Bookmark, Clock, Compass, Download, Ellipsis, Globe, Info, Settings, ShieldCheck, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AudioLines,
+  Bookmark,
+  Clock,
+  Compass,
+  Download,
+  Ellipsis,
+  Globe,
+  Info,
+  LoaderCircle,
+  Settings,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import type { BrowserBridge, BrowserTab } from '../../types';
 import { parseLumenRoute } from '../../internalRoutes';
 import { activeTabJustBecameInactive } from '../../tabMenuState';
+import { isTabLoading } from './chromeState';
 import { Button, Icon, IconButton, MenuItem, Popover, TextField } from '../../ui';
 
 function faviconSeed(host: string): number {
   return Array.from(host).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 360, 0);
 }
 
-function TabFavicon({ tab }: { tab: BrowserTab }) {
+function TabFavicon({ tab, loading }: { tab: BrowserTab; loading: boolean }) {
+  if (loading) return <Icon as={LoaderCircle} size="xs" className="tab-loading-icon" />;
   const internal = parseLumenRoute(tab.url);
   if (internal) {
     switch (internal.page) {
@@ -31,7 +47,20 @@ function TabFavicon({ tab }: { tab: BrowserTab }) {
   return <span className="favicon-fallback" style={{ '--favicon-seed': faviconSeed(host) } as CSSProperties} aria-hidden="true">{host[0].toUpperCase()}</span>;
 }
 
-export function TabItem({ tab, bridge, onActivate, onClose }: { tab: BrowserTab; bridge: BrowserBridge; onActivate: () => void; onClose: () => void }) {
+export function TabItem({
+  tab,
+  bridge,
+  isGlobalLoading = false,
+  onActivate,
+  onClose,
+}: {
+  tab: BrowserTab;
+  bridge: BrowserBridge;
+  isGlobalLoading?: boolean;
+  onActivate: () => void;
+  onClose: () => void;
+}) {
+  const loading = isTabLoading(tab, isGlobalLoading);
   const [menuOpen, setMenuOpen] = useState(false);
   const [groupEntryOpen, setGroupEntryOpen] = useState(false);
   const [groupName, setGroupName] = useState(tab.group ?? '');
@@ -81,13 +110,23 @@ export function TabItem({ tab, bridge, onActivate, onClose }: { tab: BrowserTab;
     setGroupEntryOpen(false);
   };
   return (
-    <div className={`tab-item ${tab.active ? 'active' : ''} ${tab.status ?? ''}`} ref={itemRef}>
-      <button className="tab-main" onClick={onActivate} title={tab.title} aria-label={tab.title}>
-        <span className="favicon"><TabFavicon tab={tab} /></span>
+    <div
+      className={`tab-item ${tab.active ? 'active' : ''} ${loading ? 'is-loading' : ''} ${tab.status ?? ''}`}
+      data-active={tab.active ? 'true' : undefined}
+      ref={itemRef}
+    >
+      <button
+        className="tab-main"
+        onClick={onActivate}
+        title={tab.title}
+        aria-label={tab.title}
+        aria-current={tab.active ? 'page' : undefined}
+      >
+        <span className="favicon"><TabFavicon tab={tab} loading={loading} /></span>
         <span className="tab-title">{tab.title}</span>
         {tab.pinned ? <span className="pin-marker" aria-label="Pinned">•</span> : null}
-        {tab.status === 'audio' ? <Icon as={AudioLines} size="xs" /> : null}
-        {tab.status === 'unread' ? <i className="unread-dot" /> : null}
+        {tab.status === 'audio' ? <Icon as={AudioLines} size="xs" aria-label="Playing audio" /> : null}
+        {tab.status === 'unread' ? <i className="unread-dot" aria-label="Unread updates" /> : null}
       </button>
       <IconButton
         ref={menuTriggerRef}
