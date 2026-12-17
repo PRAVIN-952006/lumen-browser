@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Command, Download, Ellipsis, Globe, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
-import { addressSubmission } from '../../addressSubmission';
+import { addressSubmission, looksLikeSearchQuery } from '../../addressSubmission';
+import { formatCommittedAddress, isTabLoading } from './chromeState';
+import { SearchEngineIcon } from './SearchEngineIcon';
 import { TabItem } from './TabItem';
 import { CommandPalette, DownloadsPill } from './BrowserOverlays';
 import { shellClasses, shellStyle } from './shellStyle';
@@ -75,6 +77,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
     ? <SettingsChrome state={state} bridge={bridge} />
     : <PagePanel state={state} bridge={bridge} />;
   const active = state.tabs.find((tab) => tab.active) ?? state.tabs[0];
+  const loading = isTabLoading(active, state.isLoading);
   const visibleTabs = state.tabs.filter((tab) => tab.workspaceId === state.activeWorkspaceId);
   const submit = () => {
     const command = addressSubmission(omnibox);
@@ -95,6 +98,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           <span>Lumen</span>
           <IconButton
             className="rail-toggle"
+            variant="toolbar"
             label={state.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => bridge.dispatch({ type: 'setPreference', key: 'sidebarCollapsed', value: !state.sidebarCollapsed })}
           >
@@ -110,7 +114,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
         <div className="tab-list">
           <div className="section-row">
             <span className="section-label">{state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}</span>
-            <IconButton label="Create tab" onClick={() => bridge.dispatch({ type: 'createTab' })}>
+            <IconButton label="Create tab" variant="toolbar" onClick={() => bridge.dispatch({ type: 'createTab' })}>
               <Icon as={Plus} size="sm" />
             </IconButton>
           </div>
@@ -119,65 +123,84 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
               key={tab.id}
               tab={tab}
               bridge={bridge}
+              isGlobalLoading={state.isLoading}
               onActivate={() => bridge.dispatch({ type: 'activateTab', id: tab.id })}
               onClose={() => bridge.dispatch({ type: 'closeTab', id: tab.id })}
             />
           ))}
         </div>
         <div className="sidebar-footer">
-          <Button variant="ghost" className="workspace">
-            <span className="workspace-dot" />
-            {state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}
+          <Button
+            variant="ghost"
+            className="workspace"
+            title={state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}
+          >
+            <i className="workspace-dot" aria-hidden="true" />
+            <span>{state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}</span>
             <Icon as={Ellipsis} size="sm" />
           </Button>
-          <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openDownloads' })}>
+          <Button
+            variant="ghost"
+            className="footer-action"
+            title="Downloads"
+            onClick={() => bridge.dispatch({ type: 'openDownloads' })}
+          >
             <Icon as={Download} size="sm" />
             <span>Downloads</span>
             {state.downloads.length > 0 ? <b>1</b> : null}
           </Button>
-          <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openSettings' })}>
+          <Button
+            variant="ghost"
+            className="footer-action"
+            title="Settings"
+            onClick={() => bridge.dispatch({ type: 'openSettings' })}
+          >
             <Icon as={Settings} size="sm" />
             <span>Settings</span>
           </Button>
         </div>
       </aside>
       <main className="main-pane">
-        <header className="toolbar">
+        <header className={`toolbar${loading ? ' is-loading' : ''}`}>
           <div className="window-controls" aria-label="Window controls">
             <button className="traffic close" aria-label="Close window" />
             <button className="traffic minimize" aria-label="Minimize window" />
             <button className="traffic maximize" aria-label="Maximize window" />
           </div>
-          <IconButton label="Back" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
-            <Icon as={ChevronLeft} />
-          </IconButton>
-          <IconButton label="Forward" disabled={!state.canForward} onClick={() => bridge.dispatch({ type: 'forward', id: active.id })}>
-            <Icon as={ChevronRight} />
-          </IconButton>
-          <IconButton
-            label={state.isLoading ? 'Stop' : 'Reload'}
-            onClick={() => bridge.dispatch({ type: state.isLoading ? 'stop' : 'reload', id: active.id } as never)}
-          >
-            {state.isLoading ? <Icon as={X} /> : <Icon as={RotateCw} />}
-          </IconButton>
+          <div className="toolbar-nav" role="group" aria-label="Navigation">
+            <IconButton label="Back" title={state.canBack ? 'Back' : 'No previous page'} variant="toolbar" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
+              <Icon as={ChevronLeft} />
+            </IconButton>
+            <IconButton label="Forward" title={state.canForward ? 'Forward' : 'No next page'} variant="toolbar" disabled={!state.canForward} onClick={() => bridge.dispatch({ type: 'forward', id: active.id })}>
+              <Icon as={ChevronRight} />
+            </IconButton>
+            <IconButton
+              label={loading ? 'Stop' : 'Reload'}
+              variant="toolbar"
+              active={loading}
+              onClick={() => bridge.dispatch({ type: loading ? 'stop' : 'reload', id: active.id } as never)}
+            >
+              {loading ? <Icon as={X} /> : <Icon as={RotateCw} />}
+            </IconButton>
+          </div>
           <form className="toolbar-address" onSubmit={(event) => { event.preventDefault(); submit(); }}>
             <TextField
               inputRef={inputRef}
-              value={focused ? omnibox : active.host || active.url}
+              value={focused ? omnibox : formatCommittedAddress(active)}
               onChange={(event) => setOmnibox(event.target.value)}
               onFocus={() => { setFocused(true); setOmnibox(active.url); }}
               onBlur={() => setFocused(false)}
               aria-label="Address and search"
               placeholder="Search or enter address"
-              leading={<Icon as={Lock} size="sm" />}
+              leading={focused && looksLikeSearchQuery(omnibox) ? <SearchEngineIcon provider={state.searchProvider} /> : <Icon as={Lock} size="sm" />}
               trailing={<><kbd>Ctrl L</kbd><Icon as={ShieldCheck} size="sm" /></>}
-              containerClassName="omnibox"
+              containerClassName={`omnibox${loading ? ' is-loading' : ''}`}
             />
           </form>
-          <IconButton label="Open command palette" onClick={() => setPalette(true)}>
+          <IconButton label="Open command palette" variant="toolbar" onClick={() => setPalette(true)}>
             <Icon as={Command} />
           </IconButton>
-          <IconButton label="Main menu">
+          <IconButton label="Main menu" variant="toolbar" onClick={() => bridge.dispatch({ type: 'openMenu' })}>
             <Icon as={Ellipsis} />
           </IconButton>
         </header>

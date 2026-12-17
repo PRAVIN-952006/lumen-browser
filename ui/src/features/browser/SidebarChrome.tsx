@@ -21,6 +21,7 @@ export function SidebarChrome({ state, bridge }: { state: BrowserState; bridge: 
       key={tab.id}
       tab={tab}
       bridge={bridge}
+      isGlobalLoading={state.isLoading}
       onActivate={() => bridge.dispatch({ type: 'activateTab', id: tab.id })}
       onClose={() => bridge.dispatch({ type: 'closeTab', id: tab.id })}
     />
