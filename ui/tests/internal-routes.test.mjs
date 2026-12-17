@@ -54,7 +54,8 @@ describe('MockBridge per-tab lumen:// navigation and history', () => {
   test('supports direct navigation, Back, Forward, Reload, and tab switching', async () => {
     const bridge = new MockBridge();
     const initial = await bridge.getState();
-    const firstTab = initial.tabs.find((tab) => tab.active)!;
+    const firstTab = initial.tabs.find((tab) => tab.active);
+    expect(firstTab).toBeDefined();
 
     await bridge.dispatch({ type: 'navigate', url: 'lumen://settings' });
     let state = await bridge.getState();
@@ -91,7 +92,8 @@ describe('MockBridge per-tab lumen:// navigation and history', () => {
 
     await bridge.dispatch({ type: 'createTab', url: 'lumen://about' });
     state = await bridge.getState();
-    const aboutTab = state.tabs.find((tab) => tab.active)!;
+    const aboutTab = state.tabs.find((tab) => tab.active);
+    expect(aboutTab).toBeDefined();
     expect(aboutTab.id).not.toBe(firstTab.id);
     expect(aboutTab.url).toBe('lumen://about');
     expect(state.panelPage).toBe('about');
