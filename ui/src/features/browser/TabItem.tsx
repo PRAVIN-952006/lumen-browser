@@ -46,12 +46,14 @@ export function TabItem({
   isGlobalLoading = false,
   onActivate,
   onClose,
+  canClose = true,
 }: {
   tab: BrowserTab;
   bridge: BrowserBridge;
   isGlobalLoading?: boolean;
   onActivate: () => void;
   onClose: () => void;
+  canClose?: boolean;
 }) {
   const loading = isTabLoading(tab, isGlobalLoading);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -149,7 +151,7 @@ export function TabItem({
       >
         <Icon as={Ellipsis} size="sm" />
       </IconButton>
-      <IconButton label={`Close ${tab.title}`} title={`Close ${tab.title}`} size="sm" className="tab-close" onClick={onClose}>
+      <IconButton label={`Close ${tab.title}`} title={`Close ${tab.title}`} size="sm" className="tab-close" disabled={!canClose} onClick={onClose}>
         <Icon as={X} size="xs" />
       </IconButton>
       {menuOpen ? (

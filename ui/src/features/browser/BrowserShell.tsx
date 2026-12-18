@@ -126,6 +126,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
               isGlobalLoading={state.isLoading}
               onActivate={() => bridge.dispatch({ type: 'activateTab', id: tab.id })}
               onClose={() => bridge.dispatch({ type: 'closeTab', id: tab.id })}
+              canClose={state.tabs.length > 1}
             />
           ))}
         </div>
@@ -163,9 +164,9 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
       <main className="main-pane">
         <header className={`toolbar${loading ? ' is-loading' : ''}`}>
           <div className="window-controls" aria-label="Window controls">
-            <button className="traffic close" aria-label="Close window" />
-            <button className="traffic minimize" aria-label="Minimize window" />
-            <button className="traffic maximize" aria-label="Maximize window" />
+            <button className="traffic close" aria-label="Close window" title="Close window" onClick={() => bridge.dispatch({ type: 'windowClose' })} />
+            <button className="traffic minimize" aria-label="Minimize window" title="Minimize window" onClick={() => bridge.dispatch({ type: 'windowMinimize' })} />
+            <button className="traffic maximize" aria-label="Toggle fullscreen" title="Toggle fullscreen" onClick={() => bridge.dispatch({ type: 'windowMaximize' })} />
           </div>
           <div className="toolbar-nav" role="group" aria-label="Navigation">
             <IconButton label="Back" title={state.canBack ? 'Back' : 'No previous page'} variant="toolbar" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
