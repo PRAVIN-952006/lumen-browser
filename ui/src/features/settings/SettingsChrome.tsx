@@ -518,6 +518,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
       default: return renderAppearance();
     }
   };
+  const selectedSection = settingsSections.find((item) => item.id === section) ?? settingsSections[0];
 
   return (
     <div className={shellClasses(state, `internal-page settings-shell${state.minimalChrome ? ' top-flush' : ''}`)} style={shellStyle(state)}>
@@ -547,17 +548,19 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
       </header>
       <div className={`settings-workspace${previewOpen ? '' : ' preview-collapsed'}`}>
         <aside className="settings-rail" aria-label="Settings categories">
-          {settingsSections.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="settings-rail__item"
-              aria-current={section === item.id && !query ? 'page' : undefined}
-              onClick={() => { setSection(item.id); setQuery(''); }}
-            >
-              <Icon as={item.icon} size="sm" />
-              <span>{item.label}</span>
-            </button>
+          {settingsSections.map((item, index) => (
+            <div className="settings-rail__group" key={item.id}>
+              {index === 0 || settingsSections[index - 1].group !== item.group ? <span className="settings-rail__group-label">{item.group}</span> : null}
+              <button
+                type="button"
+                className="settings-rail__item"
+                aria-current={section === item.id && !query ? 'page' : undefined}
+                onClick={() => { setSection(item.id); setQuery(''); }}
+              >
+                <Icon as={item.icon} size="sm" />
+                <span>{item.label}</span>
+              </button>
+            </div>
           ))}
           <div className="settings-rail__footer">
             <Button variant="ghost" className="settings-reset" onClick={reset}>Restore defaults</Button>
@@ -589,8 +592,9 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
             <>
               <header className="settings-body__head">
                 <div>
-                  <span className="eyebrow">{settingsSections.find((item) => item.id === section)?.label}</span>
-                  <h2>{settingsSections.find((item) => item.id === section)?.label}</h2>
+                  <span className="eyebrow">{selectedSection.group}</span>
+                  <h2>{selectedSection.label}</h2>
+                  <p>{selectedSection.description}</p>
                 </div>
                 <IconButton
                   label={previewOpen ? 'Hide live preview' : 'Show live preview'}

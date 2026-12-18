@@ -170,6 +170,13 @@
   padding: 12px 10px;
 }
 
+.native-sidebar .tab-list {
+  flex: 1 1 auto;
+  padding: 2px 1px 6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .sidebar-heading,
 .brand {
   min-height: 38px;
@@ -191,6 +198,10 @@
   margin: 1px 2px;
   padding-right: 4px;
   border-radius: 13px;
+}
+
+.native-sidebar .tab-item .tab-main {
+  min-height: 36px;
 }
 
 .native-sidebar .tab-item.active {
@@ -237,6 +248,21 @@
   padding-inline: 12px;
 }
 
+.native-toolbar .toolbar-nav {
+  gap: 3px;
+  padding-right: 4px;
+  border-right: 1px solid var(--border-hairline);
+}
+
+.native-toolbar .toolbar-nav .ui-icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+.native-toolbar .toolbar-address {
+  min-width: 160px;
+}
+
 .window-controls-box {
   padding: 3px;
   border-radius: 13px;
@@ -274,6 +300,14 @@
   min-height: 38px;
   padding-inline: 10px;
   border-radius: 11px;
+}
+
+.palette-empty {
+  margin: 0;
+  padding: 12px 10px;
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+  text-align: center;
 }
 
 .internal-page {
@@ -389,6 +423,16 @@
 
   .internal-content {
     padding: 16px 14px 32px;
+  }
+}
+
+@media (max-width: 820px) {
+  .settings-rail__group {
+    display: contents;
+  }
+
+  .settings-rail__group-label {
+    display: none;
   }
 }
 
