@@ -230,6 +230,8 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
         bridge::BrowserCommand::OpenMenu => {
             let existing_menu = browser.borrow().main_menu.clone();
             if let Some(popup) = existing_menu {
+                let preferences = browser.borrow().preferences.clone();
+                apply_native_widget_theme(&popup, &preferences);
                 if popup.is_visible() {
                     popup.popdown();
                 } else {

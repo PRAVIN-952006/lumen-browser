@@ -102,7 +102,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
   };
   const reset = () => {
     set('theme', 'system');
-    set('accent', '#A65A3A');
+    set('accent', '#007AFF');
     set('density', 'comfortable');
     set('textSize', 'default');
     set('reduceMotion', false);
