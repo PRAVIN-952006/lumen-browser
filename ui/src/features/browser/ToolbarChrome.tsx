@@ -106,7 +106,7 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
         <IconButton label="Minimize" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowMinimize' })}>
           <Icon as={Minus} size="sm" />
         </IconButton>
-        <IconButton label="Maximize or restore" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowMaximize' })}>
+        <IconButton label="Toggle fullscreen" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowMaximize' })}>
           <Icon as={Square} size="xs" />
         </IconButton>
       </div>

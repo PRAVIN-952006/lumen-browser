@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Command, Download, Ellipsis, Globe, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, Clock, Command, Download, Ellipsis, Globe, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission, looksLikeSearchQuery } from '../../addressSubmission';
 import { CANONICAL_INTERNAL_ROUTES, isLumenRoute, parseLumenRoute } from '../../internalRoutes';
@@ -153,9 +153,13 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           </IconButton>
         </div>
         <div className="essentials">
-          <div className="section-label">Essentials</div>
-          {['GitHub', 'Mail', 'Docs', 'Localhost'].map((item) => (
-            <ListRow key={item} className="essential" icon={<Icon as={Globe} size="sm" />} title={item} />
+          <div className="section-label">Library</div>
+          {[
+            { label: 'Bookmarks', icon: Bookmark, type: 'openBookmarks' as const },
+            { label: 'History', icon: Clock, type: 'openHistory' as const },
+            { label: 'Downloads', icon: Download, type: 'openDownloads' as const },
+          ].map((item) => (
+            <ListRow key={item.type} className="essential" icon={<Icon as={item.icon} size="sm" />} title={item.label} onClick={() => bridge.dispatch({ type: item.type })} />
           ))}
         </div>
         <div className="tab-list">
@@ -173,19 +177,11 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
               isGlobalLoading={state.isLoading}
               onActivate={() => bridge.dispatch({ type: 'activateTab', id: tab.id })}
               onClose={() => bridge.dispatch({ type: 'closeTab', id: tab.id })}
+              canClose={state.tabs.length > 1}
             />
           ))}
         </div>
         <div className="sidebar-footer">
-          <Button
-            variant="ghost"
-            className="workspace"
-            title={state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}
-          >
-            <i className="workspace-dot" aria-hidden="true" />
-            <span>{state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}</span>
-            <Icon as={Ellipsis} size="sm" />
-          </Button>
           <Button
             variant="ghost"
             className="footer-action"
@@ -210,9 +206,9 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
       <main className="main-pane">
         <header className={`toolbar${loading ? ' is-loading' : ''}`}>
           <div className="window-controls" aria-label="Window controls">
-            <button className="traffic close" aria-label="Close window" />
-            <button className="traffic minimize" aria-label="Minimize window" />
-            <button className="traffic maximize" aria-label="Maximize window" />
+            <button className="traffic close" aria-label="Close window" title="Close window" onClick={() => bridge.dispatch({ type: 'windowClose' })} />
+            <button className="traffic minimize" aria-label="Minimize window" title="Minimize window" onClick={() => bridge.dispatch({ type: 'windowMinimize' })} />
+            <button className="traffic maximize" aria-label="Toggle fullscreen" title="Toggle fullscreen" onClick={() => bridge.dispatch({ type: 'windowMaximize' })} />
           </div>
           <div className="toolbar-nav" role="group" aria-label="Navigation">
             <IconButton label="Back" title={state.canBack ? 'Back' : 'No previous page'} variant="toolbar" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
@@ -273,7 +269,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
         <div className="viewport-frame">
           {renderViewport()}
         </div>
-        {state.downloads.length > 0 ? <DownloadsPill state={state} /> : null}
+        {state.downloads.length > 0 ? <DownloadsPill state={state} bridge={bridge} /> : null}
       </main>
       {palette ? (
         <CommandPalette

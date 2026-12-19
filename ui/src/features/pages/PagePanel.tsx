@@ -130,7 +130,7 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
             })}
           </div>
         ) : (
-          <EmptyState icon={<Icon as={Download} size="lg" />} title="Nothing here yet" description="Downloads you start will appear here with live progress." />
+          <EmptyState icon={<Icon as={Download} size="lg" />} title="No downloads yet" description="Files you download will appear here with their progress and available actions." />
         )}
         <SettingCard title="Save location">
           <SettingsRow label="Download folder" description={state.downloadsDirectory || 'System Downloads folder'}>
