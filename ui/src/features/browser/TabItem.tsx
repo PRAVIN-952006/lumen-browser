@@ -1,18 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { AudioLines, Compass, Ellipsis, Globe, Loader2, Settings, X } from 'lucide-react';
+import {
+  AudioLines,
+  Bookmark,
+  Compass,
+  Download,
+  Ellipsis,
+  Globe,
+  History,
+  Info,
+  LoaderCircle,
+  Settings,
+  Shield,
+  X,
+} from 'lucide-react';
 import type { BrowserBridge, BrowserTab } from '../../types';
 import { activeTabJustBecameInactive } from '../../tabMenuState';
+import { isTabLoading } from './chromeState';
 import { Button, Icon, IconButton, MenuItem, Popover, TextField } from '../../ui';
 
 function faviconSeed(host: string): number {
   return Array.from(host).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 360, 0);
 }
 
-function TabFavicon({ tab }: { tab: BrowserTab }) {
-  if (tab.loading) return <Icon as={Loader2} size="xs" className="tab-loading-icon" />;
-  if (tab.url.startsWith('lumen://settings')) return <Icon as={Settings} size="xs" />;
-  if (tab.url.startsWith('lumen://home')) return <Icon as={Compass} size="xs" />;
+function TabFavicon({ tab, loading }: { tab: BrowserTab; loading: boolean }) {
+  if (loading) return <Icon as={LoaderCircle} size="xs" className="tab-loading-icon" />;
+  const url = tab.url.toLowerCase();
+  if (url.startsWith('lumen://settings')) return <Icon as={Settings} size="xs" />;
+  if (url.startsWith('lumen://bookmarks')) return <Icon as={Bookmark} size="xs" />;
+  if (url.startsWith('lumen://history')) return <Icon as={History} size="xs" />;
+  if (url.startsWith('lumen://downloads')) return <Icon as={Download} size="xs" />;
+  if (url.startsWith('lumen://privacy')) return <Icon as={Shield} size="xs" />;
+  if (url.startsWith('lumen://about')) return <Icon as={Info} size="xs" />;
+  if (url.startsWith('lumen://home') || url.startsWith('lumen://notes')) return <Icon as={Compass} size="xs" />;
   if (tab.faviconDataUrl) return <img src={tab.faviconDataUrl} alt="" />;
   let host = '';
   try { host = new URL(tab.url).hostname.replace(/^www\./, ''); } catch { /* local page */ }
@@ -20,7 +40,22 @@ function TabFavicon({ tab }: { tab: BrowserTab }) {
   return <span className="favicon-fallback" style={{ '--favicon-seed': faviconSeed(host) } as CSSProperties} aria-hidden="true">{host[0].toUpperCase()}</span>;
 }
 
-export function TabItem({ tab, bridge, onActivate, onClose }: { tab: BrowserTab; bridge: BrowserBridge; onActivate: () => void; onClose: () => void }) {
+export function TabItem({
+  tab,
+  bridge,
+  isGlobalLoading = false,
+  onActivate,
+  onClose,
+  canClose = true,
+}: {
+  tab: BrowserTab;
+  bridge: BrowserBridge;
+  isGlobalLoading?: boolean;
+  onActivate: () => void;
+  onClose: () => void;
+  canClose?: boolean;
+}) {
+  const loading = isTabLoading(tab, isGlobalLoading);
   const [menuOpen, setMenuOpen] = useState(false);
   const [groupEntryOpen, setGroupEntryOpen] = useState(false);
   const [groupName, setGroupName] = useState(tab.group ?? '');
@@ -70,7 +105,11 @@ export function TabItem({ tab, bridge, onActivate, onClose }: { tab: BrowserTab;
     setGroupEntryOpen(false);
   };
   return (
-    <div className={`tab-item ${tab.active ? 'active' : ''} ${tab.loading ? 'loading' : ''} ${tab.status ?? ''}`} ref={itemRef}>
+    <div
+      className={`tab-item ${tab.active ? 'active' : ''} ${loading ? 'is-loading' : ''} ${tab.status ?? ''}`}
+      data-active={tab.active ? 'true' : undefined}
+      ref={itemRef}
+    >
       <button
         type="button"
         className="tab-main"
@@ -78,13 +117,13 @@ export function TabItem({ tab, bridge, onActivate, onClose }: { tab: BrowserTab;
         title={tab.title}
         aria-label={tab.title}
         aria-current={tab.active ? 'page' : undefined}
-        aria-busy={tab.loading || undefined}
+        aria-busy={loading || undefined}
       >
-        <span className="favicon"><TabFavicon tab={tab} /></span>
+        <span className="favicon"><TabFavicon tab={tab} loading={loading} /></span>
         <span className="tab-title">{tab.title}</span>
         {tab.pinned ? <span className="pin-marker" aria-label="Pinned">•</span> : null}
-        {tab.status === 'audio' ? <Icon as={AudioLines} size="xs" /> : null}
-        {tab.status === 'unread' ? <i className="unread-dot" aria-label="Unread" /> : null}
+        {tab.status === 'audio' ? <Icon as={AudioLines} size="xs" aria-label="Playing audio" /> : null}
+        {tab.status === 'unread' ? <i className="unread-dot" aria-label="Unread updates" /> : null}
       </button>
       <IconButton
         ref={menuTriggerRef}
@@ -114,7 +153,7 @@ export function TabItem({ tab, bridge, onActivate, onClose }: { tab: BrowserTab;
       >
         <Icon as={Ellipsis} size="sm" />
       </IconButton>
-      <IconButton label={`Close ${tab.title}`} title={`Close ${tab.title}`} size="sm" className="tab-close" onClick={onClose}>
+      <IconButton label={`Close ${tab.title}`} title={`Close ${tab.title}`} size="sm" className="tab-close" disabled={!canClose} onClick={onClose}>
         <Icon as={X} size="xs" />
       </IconButton>
       {menuOpen ? (
